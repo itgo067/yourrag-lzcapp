@@ -1,0 +1,35 @@
+version: 1
+
+project:
+  root: .
+  build_config: lzc-build.yml
+  package_file: package.yml
+  output: dist/yourrag.lpk
+  target_arch: amd64
+
+update:
+  strategy: publish
+  allow_downgrade: false
+  version_source:
+    type: image
+    image: rag-app
+
+build:
+  run_buildscript: false
+
+images:
+  # 只跟踪自建的应用镜像；db/redis/pgbouncer 为固定版本的上游镜像，保持写死的懒猫仓地址
+  - id: rag-app
+    target: service
+    service: rag-app
+    source: ghcr.io/itgo067/yourrag
+    channel: stable
+    tag_regex: '^\d+\.\d+\.\d+$'
+    delivery:
+      mode: lazycat
+
+stores:
+  official:
+    enabled: true
+    create_if_missing: true
+    skip_if_version_exists: true

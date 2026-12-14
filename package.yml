@@ -1,0 +1,21 @@
+package: cloud.lazycat.app.yourrag
+version: 0.1.0
+name: YourRAG
+description: Personal AI knowledge base for document search and chat
+author: YourRAG
+license: MIT
+homepage: https://github.com/YourRAG/YourRAG
+locales:
+  zh-CN:
+    name: YourRAG
+    description: 个人 AI 知识库：上传文档、语义搜索并与资料对话
+  en-US:
+    name: YourRAG
+    description: Personal AI knowledge base for document search and chat
+permissions:
+  required:
+    - net.internet
+min_os_version: 1.5.0
+unsupported_platforms:
+  - ios
+  - android

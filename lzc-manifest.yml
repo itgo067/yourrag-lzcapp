@@ -1,0 +1,93 @@
+application:
+  subdomain: yourrag
+  multi_instance: false
+  oidc_redirect_path: /auth/oidc/callback
+  routes:
+    - /=http://rag-app:3000/
+  injects:
+    - id: file-chooser
+      on: browser
+      when:
+        - /*
+      do:
+        - src: file:///lzcapp/pkg/content/lazycat-injects/lzc-file-chooser-inject.js
+          params:
+            diskRoot: /_lzc/files/home
+            fallbackMime: application/octet-stream
+            locale: zh-CN
+            text:
+              openTitle: 打开
+              saveTitle: 保存
+              openLocal: 从本地打开
+              openLazyCat: 从懒猫微服打开
+              saveLocal: 保存至本地
+              saveLazyCat: 保存至懒猫微服
+              cancel: 取消
+            hooks:
+              fileSystemAccess: true
+              fileInput: true
+services:
+  db:
+    image: registry.lazycat.cloud/u34886459/pgvector/pgvector:6da760f5d13a166e
+    environment:
+      - POSTGRES_DB=yourrag
+      - POSTGRES_USER=yourrag
+      - POSTGRES_PASSWORD=yourrag
+    binds:
+      - /lzcapp/var/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "yourrag", "-d", "yourrag"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+  redis:
+    image: registry.lazycat.cloud/u34886459/library/redis:139c1813f2f45b0d
+    binds:
+      - /lzcapp/var/redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+  pgbouncer:
+    image: registry.lazycat.cloud/u34886459/edoburu/pgbouncer:cd62e85d846d3bdc
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_USER=yourrag
+      - DB_PASSWORD=yourrag
+      - DB_NAME=yourrag
+      - LISTEN_PORT=6432
+      - POOL_MODE=transaction
+      - AUTH_TYPE=plain
+    depends_on:
+      - db
+  rag-app:
+    # upstream: ghcr.io/itgo067/yourrag:0.1.0
+    image: registry.lazycat.cloud/u34886459/mint13/yourrag-rag-app:0.1.0
+    environment:
+      - PORT=3000
+      - DATABASE_URL=postgresql://yourrag:yourrag@pgbouncer:6432/yourrag
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - ENVIRONMENT=production
+      - BACKEND_URL=http://127.0.0.1:8000
+      - FRONTEND_URL=https://${LAZYCAT_APP_DOMAIN}
+      - NEXT_PUBLIC_API_URL=https://${LAZYCAT_APP_DOMAIN}
+      - LAZYCAT_AUTH_OIDC_CLIENT_ID=${LAZYCAT_AUTH_OIDC_CLIENT_ID}
+      - LAZYCAT_AUTH_OIDC_CLIENT_SECRET=${LAZYCAT_AUTH_OIDC_CLIENT_SECRET}
+      - LAZYCAT_AUTH_OIDC_AUTH_URI=${LAZYCAT_AUTH_OIDC_AUTH_URI}
+      - LAZYCAT_AUTH_OIDC_TOKEN_URI=${LAZYCAT_AUTH_OIDC_TOKEN_URI}
+      - LAZYCAT_AUTH_OIDC_USERINFO_URI=${LAZYCAT_AUTH_OIDC_USERINFO_URI}
+    depends_on:
+      - pgbouncer
+      - redis
+    healthcheck:
+      test:
+        - CMD
+        - sh
+        - -lc
+        - curl -fsS http://localhost:8000/healthz >/dev/null && curl -fsS http://localhost:3000/ >/dev/null
+      interval: 30s
+      timeout: 10s
+      retries: 10
